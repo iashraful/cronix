@@ -1,7 +1,6 @@
 package runner
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -40,12 +39,31 @@ func ParseCommand(cmd string) ([]string, error) {
 	return args, nil
 }
 
-func tail(b []byte, max int) string {
-	if len(b) <= max {
-		return string(b)
-	}
-	return string(b[len(b)-max:])
+// tailBuffer implements io.Writer but retains only the last max bytes,
+// preventing a noisy command from consuming unbounded memory.
+type tailBuffer struct {
+	buf []byte
+	max int
 }
+
+func (b *tailBuffer) Write(p []byte) (int, error) {
+	n := len(p)
+	if b.max <= 0 {
+		return n, nil
+	}
+	if len(p) >= b.max {
+		b.buf = append(b.buf[:0], p[len(p)-b.max:]...)
+		return n, nil
+	}
+	b.buf = append(b.buf, p...)
+	if len(b.buf) > b.max {
+		b.buf = append(b.buf[:0], b.buf[len(b.buf)-b.max:]...)
+	}
+	return n, nil
+}
+
+func (b *tailBuffer) String() string { return string(b.buf) }
+func (b *tailBuffer) Len() int       { return len(b.buf) }
 
 func Run(job model.Job, curlPath string) ([]model.Result, error) {
 	return RunWithTimeout(job, curlPath, DefaultTimeout)
@@ -69,10 +87,10 @@ func RunContext(ctx context.Context, job model.Job, curlPath string, timeout tim
 		if timeout > 0 {
 			attemptCtx, cancel = context.WithTimeout(ctx, timeout)
 		}
-		var buf bytes.Buffer
+		buf := &tailBuffer{max: outputCap}
 		cmd := exec.CommandContext(attemptCtx, curlPath, args[1:]...)
-		cmd.Stdout = &buf
-		cmd.Stderr = &buf
+		cmd.Stdout = buf
+		cmd.Stderr = buf
 		runErr := cmd.Run()
 		if cancel != nil {
 			cancel()
@@ -82,7 +100,7 @@ func RunContext(ctx context.Context, job model.Job, curlPath string, timeout tim
 			if errors.Is(attemptCtx.Err(), context.DeadlineExceeded) {
 				exit = 124
 				if buf.Len() == 0 {
-					buf.WriteString(fmt.Sprintf("command timed out after %v", timeout))
+					fmt.Fprintf(buf, "command timed out after %v", timeout)
 				}
 			} else {
 				var ee *exec.ExitError
@@ -98,7 +116,7 @@ func RunContext(ctx context.Context, job model.Job, curlPath string, timeout tim
 			Attempt:  attempt,
 			Total:    total,
 			ExitCode: exit,
-			Output:   tail(buf.Bytes(), outputCap),
+			Output:   buf.String(),
 		})
 		if exit == 0 {
 			return results, nil

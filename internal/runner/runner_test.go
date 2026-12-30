@@ -130,6 +130,32 @@ func TestRunGivesUpAfterExhaustion(t *testing.T) {
 	}
 }
 
+func TestTailBufferKeepsOnlyLastBytes(t *testing.T) {
+	b := tailBuffer{max: 5}
+	for _, chunk := range []string{"hello", " world", "!"} {
+		n, err := b.Write([]byte(chunk))
+		if err != nil {
+			t.Fatalf("Write(%q): %v", chunk, err)
+		}
+		if n != len(chunk) {
+			t.Fatalf("Write(%q): want n=%d, got %d", chunk, len(chunk), n)
+		}
+	}
+	if got := b.String(); got != "orld!" {
+		t.Errorf("want last 5 bytes %q, got %q", "orld!", got)
+	}
+}
+
+func TestTailBufferHandlesLargeWrite(t *testing.T) {
+	b := tailBuffer{max: 4}
+	if n, err := b.Write([]byte("abcdefghij")); err != nil || n != 10 {
+		t.Fatalf("Write: n=%d err=%v", n, err)
+	}
+	if got := b.String(); got != "ghij" {
+		t.Errorf("want %q, got %q", "ghij", got)
+	}
+}
+
 func TestRunTruncatesOutput(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "curl")

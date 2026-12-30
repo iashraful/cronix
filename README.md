@@ -32,7 +32,7 @@ mkdir -p /tmp/cronix-data
 docker run --rm -d --name cronix \
   -e CRONIX_API_TOKEN=sekrit \
   -e CRONIX_USERNAME=admin \
-  -e CRONIX_PASSWORD=admin \
+  -e CRONIX_PASSWORD=changeme \
   -v /tmp/cronix-data:/data \
   -p 8080:8080 \
   iashraful/cronix
@@ -87,6 +87,8 @@ Use a volume so the data survives container restarts:
 ```sh
 docker run --rm -d --name cronix \
   -e CRONIX_API_TOKEN=sekrit \
+  -e CRONIX_USERNAME=admin \
+  -e CRONIX_PASSWORD=changeme \
   -v my-cronix-data:/data \
   -p 8080:8080 \
   iashraful/cronix
@@ -125,6 +127,8 @@ Set `TZ` to match your schedules:
 ```sh
 docker run --rm -d --name cronix \
   -e CRONIX_API_TOKEN=sekrit \
+  -e CRONIX_USERNAME=admin \
+  -e CRONIX_PASSWORD=changeme \
   -e TZ=America/New_York \
   -v /tmp/cronix-data:/data \
   -p 8080:8080 \
@@ -282,14 +286,17 @@ command failed — the failure is shown in the output (`result: FAILED`).
 `BASE = http://HOST:8080`. All `/api/v1/*` routes require
 `Authorization: Bearer <token>` (constant-time compared); otherwise `401`. The
 token is either the static `CRONIX_API_TOKEN` or a session token from
-`POST /api/v1/login`.
+`POST /api/v1/login`. `GET /healthz` is unauthenticated for orchestrator health
+checks.
 Errors return `{"error": "..."}` with status `401` (bad/missing credentials),
-`400` (validation), `404` (not found), or `500` (storage/other).
+`400` (validation), `404` (not found, including unknown `/api/*` routes), or
+`500` (storage/other).
 
 ### Endpoints
 
 | Method & Path | Description | Success |
 |---|---|---|
+| `GET /healthz` | Unauthenticated health check. | `200` `{"status":"ok"}` |
 | `POST /api/v1/login` | Log in with the configured username/password; returns a session token. | `200` `{"token":"..."}` |
 | `GET /api/v1/jobs` | List all jobs (each includes `last_run` summary). | `200` JSON array |
 | `POST /api/v1/jobs` | Create a job. | `201` created job |
@@ -341,7 +348,7 @@ BASE=http://127.0.0.1:8080
 
 # log in and capture a session token
 curl -s -X POST -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin"}' \
+  -d '{"username":"admin","password":"changeme"}' \
   "$BASE/api/v1/login"
 # → {"token":"<session token>"} — use it as Authorization: Bearer below
 
@@ -419,13 +426,14 @@ The UI is a small static single-page app embedded into the binary via
 |---|---|---|
 | `CRONIX_API_TOKEN` | — | **Required.** Bearer token for the REST API and web UI. The server refuses to start without it. |
 | `CRONIX_USERNAME` | `admin` | Username for the web UI login. |
-| `CRONIX_PASSWORD` | `admin` | Password for the web UI login. |
+| `CRONIX_PASSWORD` | `admin` | Password for the web UI login. The server logs a warning at startup if unset or set to `admin`. |
 | `CRONIX_SESSION_TTL` | `24h` | Lifetime of a web session token. Unparseable values silently fall back to the default. |
 | `CRONIX_STORE_PATH` | `/data/jobs.json` | Path to the jobs store. The directory is created if missing. |
 | `CRONIX_RUNS_PATH` | `/data/runs.json` | Path to the run-history store. Keeps the last 50 runs per job. |
 | `CRONIX_HTTP_ADDR` | `:8080` | Address the HTTP server listens on. |
+| `CRONIX_JOB_TIMEOUT` | `60s` | Maximum execution time per curl attempt. Unparseable or non-positive values fall back to the default. |
 | `CURL_PATH` | `/usr/local/bin/curl` | Path to the `curl` binary used to run jobs. |
-| `TZ` | container local time | Timezone the cron scheduler uses. Set e.g. `TZ=America/New_York`. |
+| `TZ` | container local time | Timezone the cron scheduler uses. Set e.g. `TZ=America/New_York` (tzdata is embedded in the binary). |
 
 ### Migration note: `CRON_*` is gone
 
@@ -477,8 +485,9 @@ run job=ping1 name=ping schedule="0 9 * * *" command="curl -s https://example.co
   as `Authorization: Bearer`. There is no TLS inside the container; put a proxy
   in front for anything beyond localhost.
 - The web UI logs in with a single configured username/password pair
-  (`CRONIX_USERNAME`/`CRONIX_PASSWORD`). The defaults are `admin`/`admin` — set
-  real credentials for anything beyond local use. Session tokens are
+  (`CRONIX_USERNAME`/`CRONIX_PASSWORD`). The defaults are `admin`/`admin`; set
+  real credentials for anything beyond local use. The server logs a startup
+  warning if `CRONIX_PASSWORD` is unset or still `admin`. Session tokens are
   HMAC-signed with the `CRONIX_API_TOKEN`, so rotating the API token invalidates
   all issued web sessions.
 - The container runs as root and the image is intentionally minimal. For

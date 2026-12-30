@@ -70,6 +70,7 @@ type Server struct {
 func NewServer(ctrl *controller.Controller, cfg AuthConfig) http.Handler {
 	s := &Server{ctrl: ctrl, cfg: cfg}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("POST /api/v1/login", s.handleLogin)
 	mux.HandleFunc("GET /api/v1/jobs", s.auth(s.handleList))
 	mux.HandleFunc("POST /api/v1/jobs", s.auth(s.handleCreate))
@@ -78,8 +79,18 @@ func NewServer(ctrl *controller.Controller, cfg AuthConfig) http.Handler {
 	mux.HandleFunc("DELETE /api/v1/jobs/{id}", s.auth(s.handleDelete))
 	mux.HandleFunc("POST /api/v1/jobs/{id}/run", s.auth(s.handleRun))
 	mux.HandleFunc("GET /api/v1/jobs/{id}/runs", s.auth(s.handleRuns))
+	apiNotFound := func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "not found")
+	}
+	for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"} {
+		mux.HandleFunc(method+" /api/", apiNotFound)
+	}
 	mux.Handle("GET /", spa.SPAHandler())
 	return mux
+}
+
+func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {

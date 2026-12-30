@@ -10,6 +10,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata"
 
 	"cronix/internal/api"
 	"cronix/internal/cli"
@@ -41,6 +42,16 @@ func envDuration(name string, def time.Duration) time.Duration {
 	return def
 }
 
+func insecurePasswordWarning() string {
+	switch os.Getenv("CRONIX_PASSWORD") {
+	case "":
+		return `CRONIX_PASSWORD is not set; using the default password "admin". Set CRONIX_PASSWORD before exposing the UI.`
+	case "admin":
+		return `CRONIX_PASSWORD is set to the insecure default "admin". Set a strong password before exposing the UI.`
+	}
+	return ""
+}
+
 func resolveCurlPath() string {
 	if v := os.Getenv("CURL_PATH"); v != "" {
 		return v
@@ -65,6 +76,9 @@ func main() {
 	runsPath := envOr("CRONIX_RUNS_PATH", defaultRunsPath)
 	httpAddr := envOr("CRONIX_HTTP_ADDR", defaultHTTPAddr)
 	curlPath := resolveCurlPath()
+	if warn := insecurePasswordWarning(); warn != "" {
+		log.Printf("warning: %s", warn)
+	}
 
 	ctrl, err := controller.NewController(store.NewFileStore(storePath), runstore.NewFileRunStore(runsPath), curlPath)
 	if err != nil {

@@ -44,4 +44,6 @@ COPY --from=build /cronix /cronix
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
 ENV CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD ["/usr/local/bin/curl", "-fsS", "http://127.0.0.1:8080/healthz"]
 ENTRYPOINT ["/cronix"]

@@ -1,4 +1,5 @@
 .git
+.github
 docs
 Dockerfile
 .dockerignore
@@ -8,3 +9,6 @@ ui/node_modules
 internal/spa/dist
 web
 bin
+cronix
+.DS_Store
+._*

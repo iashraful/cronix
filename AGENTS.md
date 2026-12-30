@@ -156,6 +156,7 @@ This document provides a comprehensive architecture blueprint and operational gu
 ### `internal/api`
 
 * REST API endpoints:
+  * `GET /healthz`: Unauthenticated health check.
   * `POST /api/v1/login`: Issues session token given username/password.
   * `GET /api/v1/jobs`: List all jobs with their `last_run` summary and `next_run` timestamp.
   * `POST /api/v1/jobs`: Create job.
@@ -164,6 +165,7 @@ This document provides a comprehensive architecture blueprint and operational gu
   * `DELETE /api/v1/jobs/{id}`: Delete job and prune its history.
   * `POST /api/v1/jobs/{id}/run`: Manually trigger job now (returns attempt steps).
   * `GET /api/v1/jobs/{id}/runs`: Get execution history for a job.
+  * Unknown `/api/*` routes return JSON `404`.
   * `GET /`: Serves embedded single-page application.
 * Authenticates requests via `Authorization: Bearer <token>` (accepts either the master token or an active session token).
 

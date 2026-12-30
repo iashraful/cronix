@@ -1,5 +1,41 @@
+# Build outputs
 /cronix
 /bin/
-/.data/
 /internal/spa/dist/
 /web/
+
+# Local runtime data
+/.data/
+
+# Dependencies
+node_modules/
+
+# Local tooling / scratch
+/.superpowers/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Go artifacts
+*.test
+*.out
+*.prof
+
+# OS files
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+# Editor / IDE files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~

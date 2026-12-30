@@ -5,7 +5,7 @@
 - [ ] **Webhook triggers** -- allow jobs to be triggered via incoming HTTP POST (not just cron)
 - [ ] **Job chaining** -- run job B after job A succeeds (DAG/pipeline support)
 - [ ] **Concurrency limits** -- max N jobs running at once, queue the rest
-- [ ] **Timeout per job** -- kill curl if it takes too long (currently no timeout)
+- [ ] **Timeout per job** -- per-job override for the global `CRONIX_JOB_TIMEOUT` (default 60s per attempt)
 - [ ] **Custom commands beyond curl** -- optionally allow arbitrary executables/scripts
 
 ## Observability
@@ -32,7 +32,7 @@
 
 - [ ] **Helm chart / Kubernetes manifests** -- for k8s deployment
 - [ ] **Systemd service file** -- run natively without Docker
-- [ ] **Health check endpoint** -- `/healthz` for orchestrator readiness
+- [x] **Health check endpoint** -- `/healthz` for orchestrator readiness
 - [ ] **Config file support** -- YAML/TOML config instead of only env vars
 - [ ] **Hot-reload config** -- restart or reconfigure without downtime
 
@@ -45,7 +45,8 @@
 
 ## Quick Wins
 
-- [ ] Add a job timeout (context with `time.AfterFunc`)
-- [ ] Add a `/healthz` endpoint (trivial)
+- [x] Add a global job timeout (`CRONIX_JOB_TIMEOUT`, default 60s per attempt)
+- [x] Add a `/healthz` endpoint (trivial)
+- [ ] Add per-job timeout override
 - [ ] Add a `--config` flag for YAML config
 - [ ] Add run history export (API + UI button)

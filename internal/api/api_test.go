@@ -85,6 +85,41 @@ func req(t *testing.T, h http.Handler, method, path, token string, body any) (*h
 	return w, w.Body.Bytes()
 }
 
+func TestAPIUnknownPathReturnsJSON404(t *testing.T) {
+	h := newTestServer(t, &memStore{})
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/v1/does-not-exist"},
+		{"POST", "/api/v1/does-not-exist"},
+	} {
+		w, b := req(t, h, tc.method, tc.path, "secret", nil)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("%s %s: want 404, got %d: %s", tc.method, tc.path, w.Code, b)
+		}
+		if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "application/json") {
+			t.Errorf("%s %s: want JSON content type, got %q", tc.method, tc.path, ct)
+		}
+		var e map[string]string
+		if err := json.Unmarshal(b, &e); err != nil || e["error"] == "" {
+			t.Errorf("%s %s: want error JSON body, got %s", tc.method, tc.path, b)
+		}
+	}
+}
+
+func TestAPIHealthzRequiresNoAuth(t *testing.T) {
+	h := newTestServer(t, &memStore{})
+	w, b := req(t, h, "GET", "/healthz", "", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("healthz: want 200, got %d: %s", w.Code, b)
+	}
+	if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "application/json") {
+		t.Errorf("healthz: want JSON content type, got %q", ct)
+	}
+	var resp map[string]string
+	if err := json.Unmarshal(b, &resp); err != nil || resp["status"] != "ok" {
+		t.Errorf("healthz: want status ok JSON, got %s", b)
+	}
+}
+
 func TestAPIRequiresToken(t *testing.T) {
 	h := newTestServer(t, &memStore{})
 	w, _ := req(t, h, "GET", "/api/v1/jobs", "", nil)
